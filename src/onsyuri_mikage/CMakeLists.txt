@@ -6,7 +6,7 @@
 #     -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos \
 #     -DCMAKE_OSX_ARCHITECTURES=arm64 \
 #     -DMIKAGE_SDL3_FRAMEWORK=/path/to/ios-arm64/SDL3.framework \
-#     -DMIKAGE_FFMPEG_ROOT=/path/to/ffmpeg/arm64-ios
+#     -DMIKAGE_FFMPEG_FRAMEWORK=/path/to/ios-arm64/FFmpeg.framework
 #   cmake --build build --config Release --target ONSRuntime
 
 cmake_minimum_required(VERSION 3.24)
@@ -20,12 +20,11 @@ set(MIKAGE_SDL3_FRAMEWORK "" CACHE PATH "SDL3.framework the app embeds; sdl2-com
 if(NOT EXISTS "${MIKAGE_SDL3_FRAMEWORK}/Headers/SDL.h")
     message(FATAL_ERROR "MIKAGE_SDL3_FRAMEWORK is not an SDL3.framework: '${MIKAGE_SDL3_FRAMEWORK}'")
 endif()
-# Movies are decoded with FFmpeg's static libraries for this SDK (include/
-# and lib/ under one prefix). Mikage passes the ones its KiriKiri build
-# already installs with vcpkg.
-set(MIKAGE_FFMPEG_ROOT "" CACHE PATH "Prefix with FFmpeg's headers and static libraries for this SDK")
-if(NOT EXISTS "${MIKAGE_FFMPEG_ROOT}/include/libavformat/avformat.h")
-    message(FATAL_ERROR "MIKAGE_FFMPEG_ROOT has no FFmpeg headers: '${MIKAGE_FFMPEG_ROOT}'")
+# Movies are decoded with the FFmpeg.framework the app embeds for all its
+# engines (one dynamic library, with FFmpeg's include trees in Headers/).
+set(MIKAGE_FFMPEG_FRAMEWORK "" CACHE PATH "FFmpeg.framework the app embeds, for this SDK")
+if(NOT EXISTS "${MIKAGE_FFMPEG_FRAMEWORK}/FFmpeg" OR NOT EXISTS "${MIKAGE_FFMPEG_FRAMEWORK}/Headers/libavformat/avformat.h")
+    message(FATAL_ERROR "MIKAGE_FFMPEG_FRAMEWORK is not an FFmpeg.framework: '${MIKAGE_FFMPEG_FRAMEWORK}'")
 endif()
 
 set(CMAKE_CXX_STANDARD 11)
@@ -214,22 +213,14 @@ target_include_directories(ONSRuntime PRIVATE
 set_source_files_properties(MikageONSGPU.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${MIKAGE_SDL3_INCLUDE}")
 set_source_files_properties(MikageONSMovie.cpp PROPERTIES
-    INCLUDE_DIRECTORIES "${MIKAGE_FFMPEG_ROOT}/include")
-set(MIKAGE_FFMPEG_LIBRARIES)
-foreach(name avformat avcodec swscale swresample avutil)
-    set(library "${MIKAGE_FFMPEG_ROOT}/lib/lib${name}.a")
-    if(NOT EXISTS "${library}")
-        message(FATAL_ERROR "FFmpeg library missing: ${library}")
-    endif()
-    list(APPEND MIKAGE_FFMPEG_LIBRARIES "${library}")
-endforeach()
+    INCLUDE_DIRECTORIES "${MIKAGE_FFMPEG_FRAMEWORK}/Headers")
 target_link_libraries(ONSRuntime PRIVATE
     SDL2::SDL2-static
     SDL2_image
     SDL2_mixer
     SDL2_ttf
     mikage_lua
-    ${MIKAGE_FFMPEG_LIBRARIES}
+    "${MIKAGE_FFMPEG_FRAMEWORK}"
     bz2
     z
     iconv
