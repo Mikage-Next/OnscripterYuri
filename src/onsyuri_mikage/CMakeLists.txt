@@ -48,7 +48,7 @@ include(FetchContent)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 FetchContent_Declare(sdl2_compat
     GIT_REPOSITORY https://github.com/Mikage-Next/sdl2-compat.git
-    GIT_TAG 13c76b7b525878d30c3b13ed934735ae933c97a9)
+    GIT_TAG 431aa48adb1595b948383876fe65416b5e06cf98)
 FetchContent_Declare(sdl2_image
     GIT_REPOSITORY https://github.com/libsdl-org/SDL_image.git
     GIT_TAG 12cb2e40330d256d9b1329647be8f366546d715c # release-2.8.12
