@@ -22,6 +22,9 @@ void mikage_ons_write_save_details(int no, SDL_Surface *thumbnail,
 void mikage_ons_log(int level, const char *message);
 // Forgets the backlog when a session ends. In ONScripter_mikage.cpp.
 void mikage_ons_reset_panels(void);
+// The host enlarges the frames itself (MikageONSSetFrameScaler), so they
+// have to end up in the accumulation surface.
+bool mikage_ons_frame_scaler_enabled(void);
 // Releases the GPU transition textures and shader while the renderer still
 // exists. In ONScripter_mikage_gpu.cpp.
 void mikage_ons_reset_gpu(void);

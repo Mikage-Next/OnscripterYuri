@@ -102,6 +102,12 @@ Uint64 statsSinceNS = 0;
 Uint64 presentCount = 0;
 Uint64 drawCount = 0;
 Uint64 stepCount = 0;
+MikageONSFrameScaler frameScaler = nullptr;
+void *frameScalerContext = nullptr;
+// What has been drawn since the last present, and what that present showed.
+int copiesInFrame = 0;
+bool frameTextureCopied = false;
+bool frameOnScreen = false;
 Uint64 stepTotalNS = 0;
 Uint64 stepMaxNS = 0;
 bool stopRequested = false;
@@ -138,6 +144,33 @@ bool isEngineContext()
 void yieldToHost()
 {
     mikage_ons_fiber_switch(&fiberStackPointer, hostStackPointer);
+}
+
+// Hands the frame on screen to the host's scaler.
+void sendFrame()
+{
+    if (!frameScaler)
+        return;
+    SDL_Surface *surface = frameOnScreen && engine ? engine->getFrameSurface() : nullptr;
+    SDL_Renderer *renderer = surface ? SDL_GetRenderer(engine->getWindow()) : nullptr;
+    MikageONSFrame frame = {};
+    if (!renderer || SDL_GetRendererOutputSize(renderer, &frame.drawableWidth, &frame.drawableHeight) != 0
+        || SDL_LockSurface(surface) != 0) {
+        frameScaler(nullptr, frameScalerContext);
+        return;
+    }
+    const SDL_Rect view = engine->getRenderViewRect();
+    frame.pixels = static_cast<const uint8_t *>(surface->pixels);
+    frame.width = surface->w;
+    frame.height = surface->h;
+    frame.pitch = surface->pitch;
+    frame.bgra = surface->format->format != SDL_PIXELFORMAT_ABGR8888;
+    frame.x = view.x;
+    frame.y = view.y;
+    frame.shownWidth = view.w;
+    frame.shownHeight = view.h;
+    frameScaler(&frame, frameScalerContext);
+    SDL_UnlockSurface(surface);
 }
 
 // Runs the engine until it next waits, presents or ends. Returns true when
@@ -382,6 +415,11 @@ void tearDownEngine()
     Mix_Quit();
     mikage_ons_reset_panels();
     mikage_ons_reset_gpu();
+    frameScaler = nullptr;
+    frameScalerContext = nullptr;
+    copiesInFrame = 0;
+    frameTextureCopied = false;
+    frameOnScreen = false;
     FontInfo::forgetOpenFonts();
     while (TTF_WasInit())
         TTF_Quit();
@@ -560,6 +598,9 @@ extern "C" int MikageONSRenderCopy(SDL_Renderer *renderer, SDL_Texture *texture,
                                    const SDL_Rect *source, const SDL_Rect *target)
 {
     ++drawCount;
+    ++copiesInFrame;
+    if (engine && texture == engine->mikageFrameTexture())
+        frameTextureCopied = true;
     return SDL_RenderCopy(renderer, texture, source, target);
 }
 
@@ -567,6 +608,10 @@ extern "C" void MikageONSRenderPresent(SDL_Renderer *renderer)
 {
     SDL_RenderPresent(renderer);
     ++presentCount;
+    frameOnScreen = frameTextureCopied && copiesInFrame == 1;
+    copiesInFrame = 0;
+    frameTextureCopied = false;
+    sendFrame();
     // Core Animation shows the frame once the host's run loop turn ends.
     if (isEngineContext())
         yieldToHost();
@@ -920,6 +965,24 @@ extern "C" bool MikageONSCaptureFrame(MikageONSCapturedFrame *frame)
     frame->pitch = pitch;
     SDL_FreeSurface(rgba);
     return true;
+}
+
+extern "C" bool MikageONSSetFrameScaler(MikageONSFrameScaler scaler, void *context)
+{
+    if (!scaler || !running || onFiber || !engine) {
+        frameScaler = nullptr;
+        frameScalerContext = nullptr;
+        return !scaler;
+    }
+    frameScaler = scaler;
+    frameScalerContext = context;
+    sendFrame();
+    return true;
+}
+
+bool mikage_ons_frame_scaler_enabled(void)
+{
+    return frameScaler != nullptr;
 }
 
 extern "C" void MikageONSFreeCapturedFrame(MikageONSCapturedFrame *frame)

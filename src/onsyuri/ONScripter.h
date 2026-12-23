@@ -156,6 +156,8 @@ public:
     // Auto and skip as the host shows them (MikageONSControl bits).
     uint32_t mikageControls();
     uint32_t mikageWaitState();
+    // The texture flushDirect shows; it holds the frame surface.
+    SDL_Texture *mikageFrameTexture(){ return texture; };
 private:
     int  mikageRunPanel(int panel);
     bool mikageLoad(int no, const unsigned char *data, size_t length);

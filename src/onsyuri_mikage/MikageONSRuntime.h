@@ -91,6 +91,37 @@ typedef struct MikageONSCapturedFrame {
 bool MikageONSCaptureFrame(MikageONSCapturedFrame *frame);
 void MikageONSFreeCapturedFrame(MikageONSCapturedFrame *frame);
 
+// One finished game frame, at the game's own resolution, and where the
+// engine puts it on the display. pixels are 8 bits per channel, top-down and
+// opaque whatever their alpha says; they are borrowed for the call.
+typedef struct MikageONSFrame {
+    const uint8_t *pixels;
+    int32_t width;
+    int32_t height;
+    int32_t pitch;
+    // Bytes run blue, green, red, alpha; red, green, blue, alpha otherwise.
+    bool bgra;
+    // The picture's place in the window's drawable, and the drawable's size,
+    // in pixels.
+    int32_t x;
+    int32_t y;
+    int32_t shownWidth;
+    int32_t shownHeight;
+    int32_t drawableWidth;
+    int32_t drawableHeight;
+} MikageONSFrame;
+
+// Lets the app show the frames itself, enlarged its own way (Super
+// Resolution), in a view over the engine's. The engine still draws every
+// frame underneath. frame is NULL when what is on screen is not a plain game
+// frame, such as a movie; the app's view should then get out of the way.
+// May be called on the engine's own stack, always on the main thread.
+typedef void (*MikageONSFrameScaler)(const MikageONSFrame *frame, void *context);
+// Sends the frame on screen right away, then every new one. NULL removes it.
+// While it is set, transitions are blended on the CPU so that their frames
+// can be sent too.
+bool MikageONSSetFrameScaler(MikageONSFrameScaler scaler, void *context);
+
 // Frame statistics since the previous call, for the host's performance
 // display. Call about once a second; false when no game is running.
 typedef struct MikageONSStats {

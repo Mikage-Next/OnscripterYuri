@@ -82,6 +82,10 @@ bool ONScripter::mikageGpuEffectFrame(int mode, int value, SDL_Surface *mask)
     if (effectDeclined)
         return false;
     if (!effectActive) {
+        if (mikage_ons_frame_scaler_enabled()) {
+            declineEffect();
+            return false;
+        }
         if (renderer != gpuRenderer) {
             mikage_ons_reset_gpu();
             gpuRenderer = renderer;
